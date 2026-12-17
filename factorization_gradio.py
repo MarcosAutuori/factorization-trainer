@@ -1,95 +1,115 @@
-import gradio as gr
+"""Optional Gradio factorization exercise by Marcos Autuori."""
+
+import math
 import time
+import random
+
 import numpy as np
-import simpleaudio as sa
+
 
 class FactorizationGame:
+    DURATION = 150
+    SAMPLE_RATE = 44100
+
     def __init__(self):
         self.score = 0
         self.start_time = None
-        self.grid_size = (4, 8)
         self.numbers = list(range(2, 11))
         self.target_number = None
-        self.user_input = None
         self.sound_buffer = None
 
     def generate_sound(self, number):
-        frequency = 440 + (number - 2) * 20  # Simple sound frequency mapping
-        t = np.linspace(0, 0.5, int(44100 * 0.5), False)
-        tone = np.sin(frequency * t * 2 * np.pi)
-        tone *= 32767 / np.max(np.abs(tone))  # Scale to int16
-        self.sound_buffer = tone.astype(np.int16)
+        frequency = 440 + (number - 2) * 20
+        t = np.arange(self.SAMPLE_RATE // 2) / self.SAMPLE_RATE
+        self.sound_buffer = (np.sin(2 * np.pi * frequency * t) * 16383).astype(np.int16)
 
     def generate_target(self):
-        self.target_number = np.random.choice(self.numbers)
-        self.generate_sound(self.target_number)  # Generate sound for the target
-
-    def check_answer(self):
-        if self.user_input is not None and self.target_number:
-            if self.user_input in self.factorize(self.target_number):
-                feedback = "Correct!"
-                self.score += 1
-            else:
-                feedback = "Incorrect."
-            self.user_input = None
-            self.generate_target()  # Update target number
-            return feedback, self.score
+        self.target_number = random.choice(self.numbers)
+        self.generate_sound(self.target_number)
 
     def factorize(self, num):
-        factors = []
-        for i in range(2, num + 1):
-            if num % i == 0:
-                factors.append(i)
-        return factors[:3]  # Return first three factors for simplicity
+        # Preserve the original exercise: choose one of the first three divisors.
+        return [i for i in range(2, num + 1) if num % i == 0][:3]
 
     def start_game(self):
-        self.start_time = time.time()
+        self.start_time = time.monotonic()
         self.score = 0
-        self.generate_target()  # Start with a target number
+        self.generate_target()
 
     def get_time_remaining(self):
-        elapsed_time = time.time() - self.start_time
-        return max(0, 150 - elapsed_time)  # Returns time remaining in seconds
+        if self.start_time is None:
+            return self.DURATION
+        return max(0, math.ceil(self.DURATION - (time.monotonic() - self.start_time)))
+
+    def check_answer(self, number):
+        if self.target_number is None or self.start_time is None:
+            return "Start a new game first."
+        if self.get_time_remaining() == 0:
+            return "Time is up! Reset to play again."
+        if number in self.factorize(self.target_number):
+            feedback = "Correct!"
+            self.score += 1
+        else:
+            feedback = "Incorrect."
+        self.generate_target()
+        return feedback
 
     def get_game_state(self):
         return self.target_number, self.get_time_remaining(), self.score
 
-    def play_sound(self):
+    def audio(self):
         if self.sound_buffer is not None:
-            wave_obj = sa.WaveObject(self.sound_buffer, 1, 2, 44100)
-            wave_obj.play()
+            return self.SAMPLE_RATE, self.sound_buffer
+        return None
 
 
-def main():
-    game = FactorizationGame()
+def build_app():
+    import gradio as gr
 
     def reset_game():
+        game = FactorizationGame()
         game.start_game()
-        return game.get_game_state()
+        return game, *game.get_game_state(), "Select a divisor.", game.audio()
 
-    def answer(number):
-        game.user_input = number
-        feedback, score = game.check_answer()
-        game.play_sound()  # Play sound feedback
-        return feedback, game.get_game_state()
+    def answer(number, game):
+        if game is None:
+            return reset_game()
+        feedback = game.check_answer(number)
+        audio = game.audio() if game.get_time_remaining() > 0 else None
+        return game, *game.get_game_state(), feedback, audio
+
+    def tick(game):
+        if game is None:
+            return gr.skip(), gr.skip()
+        remaining = game.get_time_remaining()
+        return remaining, "Time is up! Reset to play again." if not remaining else gr.skip()
+
+    def bind_number(number):
+        def callback(game):
+            return answer(number, game)
+        return callback
 
     with gr.Blocks() as demo:
+        game = gr.State(None)
         gr.Markdown("# Factorization Game")
         with gr.Row():
-            target_display = gr.Textbox(label="Target Number", interactive=False)
-            time_display = gr.Textbox(label="Time Remaining", interactive=False)
-            score_display = gr.Textbox(label="Score", interactive=False)
+            target_display = gr.Number(label="Target Number", interactive=False)
+            time_display = gr.Number(label="Time Remaining (s)", interactive=False)
+            score_display = gr.Number(label="Score", interactive=False)
+        feedback = gr.Textbox(label="Feedback", interactive=False)
+        audio = gr.Audio(label="Target sound", autoplay=True, interactive=False, format="wav")
+        outputs = [game, target_display, time_display, score_display, feedback, audio]
         with gr.Row():
-            number_buttons = [gr.Button(str(num), elem_id=str(num)) for num in game.numbers]
-            for button in number_buttons:
-                button.click(fn=answer, inputs=button, outputs=["feedback", (target_display, time_display, score_display)])
-        reset_btn = gr.Button("Reset Game")
-        reset_btn.click(reset_game, outputs=[target_display, time_display, score_display])
-        
-        # Initial state
-        reset_game()
+            for number in range(2, 11):
+                gr.Button(str(number)).click(
+                    fn=bind_number(number), inputs=[game], outputs=outputs
+                )
+        gr.Button("Reset Game").click(reset_game, outputs=outputs)
+        demo.load(reset_game, outputs=outputs)
+        gr.Timer(1).tick(tick, inputs=[game], outputs=[time_display, feedback])
 
-    demo.launch()
+    return demo
 
-if __name__ == '__main__':
-    main()
+
+if __name__ == "__main__":
+    build_app().launch()

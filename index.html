@@ -48,7 +48,7 @@
 
     <div class="sidebar">
         <div class="panel">
-            <div class="score">Time: <span id="timeLabel">200</span>s</div>
+            <div class="score">Time: <span id="timeLabel">150</span>s</div>
         </div>
         <div class="panel">
             <div class="status" id="statusLabel">Select a target number...</div>
@@ -63,7 +63,7 @@
 <script>
     const GRID_NUMBERS = [12, 14, 15, 16, 18, 20, 21, 24, 25, 27, 28, 30, 32, 35, 36, 40, 42, 45, 48, 49, 50, 54, 56, 60, 63, 64, 70, 72, 80, 81, 90, 100];
     const KEYBOARD_KEYS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
-    let timeLeft = 200;
+    let timeLeft = 150;
     let selectedIdx = null;
     let selectedFactors = [];
     let solvedCount = 0;
@@ -74,7 +74,7 @@
     const sounds = {
         click: new Audio('pygame_sounds/click.wav'),
         correct: new Audio('pygame_sounds/correct.wav'),
-        wrong: new Audio('pygame_sounds/wrong.wav'),
+        wrong: new Audio('pygame_sounds/incorrect.wav'),
         complete: new Audio('pygame_sounds/complete.wav')
     };
 

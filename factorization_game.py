@@ -32,8 +32,8 @@ Development Assistance:
     - Automatic .wav file generation
 
 Technologies Used:
-    • Python 3.12.3
-    • Pygame 2.5.2 (SDL 2.30.0)
+    • Python 3.12–3.14
+    • pygame-ce 2.5.8 or later (pygame API)
     • Standard Library: wave, struct, math, os, sys
 
 Creation Date:
@@ -120,7 +120,7 @@ key_rects = []
 restart_button_rect = None
 
 # ========== SOUND FOLDER MANAGEMENT ==========
-SOUNDS_FOLDER = "pygame_sounds"
+SOUNDS_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pygame_sounds")
 
 def ensure_sounds_folder():
     """Creates the pygame_sounds folder if it doesn't exist"""
@@ -145,7 +145,7 @@ def generate_sine_wave(frequency, duration_ms, sample_rate=44100):
     
     for i in range(num_samples):
         sample = int(32767.0 * 0.5 * math.sin(2.0 * math.pi * frequency * i / sample_rate))
-        frames.append(struct.pack('h', sample))
+        frames.append(struct.pack('<h', sample))
     
     return b''.join(frames)
 
@@ -476,62 +476,68 @@ def reset_selection():
 print("🎮 Starting Interactive Factorization...\n")
 
 # ========== MAIN GAME LOOP ==========
-running = True
-while running:
-    draw()
+def main():
+    global selected_value, selected_pos, selected_factors, feedback, feedback_timer
+    running = True
+    while running:
+        draw()
 
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            running = False
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
 
-        elif event.type == pygame.MOUSEBUTTONDOWN:
-            mx, my = pygame.mouse.get_pos()
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                mx, my = pygame.mouse.get_pos()
 
-            # Click on restart button
-            if restart_button_rect and restart_button_rect.collidepoint(mx, my):
-                restart_game()
-            
-            # Interaction with grid and keyboard (only during game)
-            elif not game_finished:
-                # Click on number grid
-                for r in range(ROWS):
-                    for c in range(COLS):
-                        x = MARGIN + c * (CELL_SIZE + MARGIN)
-                        y = MARGIN + r * (CELL_SIZE + MARGIN)
-                        rect = pygame.Rect(x, y, CELL_SIZE, CELL_SIZE)
+                # Click on restart button
+                if restart_button_rect and restart_button_rect.collidepoint(mx, my):
+                    restart_game()
 
-                        if rect.collidepoint(mx, my) and not solved[r][c]:
-                            selected_value = grid[r][c]
-                            selected_pos = (r, c)
-                            selected_factors = []
-                            feedback = ""
-                            feedback_timer = 0
+                # Interaction with grid and keyboard (only during game)
+                elif not game_finished:
+                    # Click on number grid
+                    for r in range(ROWS):
+                        for c in range(COLS):
+                            x = MARGIN + c * (CELL_SIZE + MARGIN)
+                            y = MARGIN + r * (CELL_SIZE + MARGIN)
+                            rect = pygame.Rect(x, y, CELL_SIZE, CELL_SIZE)
+
+                            if rect.collidepoint(mx, my) and not solved[r][c]:
+                                selected_value = grid[r][c]
+                                selected_pos = (r, c)
+                                selected_factors = []
+                                feedback = ""
+                                feedback_timer = 0
+                                play_sound('click')
+
+                    # Click on numerical keyboard
+                    for rect, val in key_rects:
+                        if rect.collidepoint(mx, my) and selected_value:
+                            selected_factors.append(val)
                             play_sound('click')
 
-                # Click on numerical keyboard
-                for rect, val in key_rects:
-                    if rect.collidepoint(mx, my) and selected_value:
-                        selected_factors.append(val)
-                        play_sound('click')
+                            if len(selected_factors) == 2:
+                                check_answer()
 
-                        if len(selected_factors) == 2:
-                            check_answer()
+            elif event.type == pygame.KEYDOWN:
+                # Keyboard shortcuts
+                if event.key == pygame.K_ESCAPE:
+                    reset_selection()
+                elif event.key == pygame.K_BACKSPACE and selected_factors:
+                    selected_factors.pop()
+                    play_sound('click')
+                elif event.key == pygame.K_r:
+                    restart_game()
 
-        elif event.type == pygame.KEYDOWN:
-            # Keyboard shortcuts
-            if event.key == pygame.K_ESCAPE:
-                reset_selection()
-            elif event.key == pygame.K_BACKSPACE and selected_factors:
-                selected_factors.pop()
-                play_sound('click')
-            elif event.key == pygame.K_r:
-                restart_game()
+        # Decrement feedback timer
+        if feedback_timer > 0:
+            feedback_timer -= 1
 
-    # Decrement feedback timer
-    if feedback_timer > 0:
-        feedback_timer -= 1
+        clock.tick(60)  # 60 FPS
 
-    clock.tick(60)  # 60 FPS
+    pygame.quit()
+    sys.exit()
 
-pygame.quit()
-sys.exit()
+
+if __name__ == "__main__":
+    main()

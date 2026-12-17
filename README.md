@@ -1,41 +1,60 @@
 # Factorization Trainer
 
-Welcome to the Factorization Trainer repository! This project is designed to help users learn and practice factorization skills using interactive tools hosted on Hugging Face Spaces.
+An interactive educational game developed by Marcos Autuori.
 
-## Installation
+## Play in a browser (no dependencies)
 
-To run this project locally, follow these steps:
+Open `index.html` in your browser. Keep the `pygame_sounds` folder next to it
+for sound effects. This is Interactive Factorization v1.5 EN.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/{owner}/factorization-trainer.git
-   cd factorization-trainer
-   ```
-
-2. Install the required packages:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-## Usage
-
-To start the application, run:
+On Ubuntu:
 
 ```bash
-streamlit run app.py
+xdg-open index.html
 ```
 
-## Hugging Face Space Configuration
+## Desktop version (Python 3.14)
 
-This project is deployed on Hugging Face Spaces. You can access it via the following link:
+Clone the project and create a virtual environment. The desktop version uses
+pygame-ce, which provides the same `pygame` import and publishes Python 3.14
+wheels for Linux. It does not require NumPy, Gradio or simpleaudio.
 
-[Hugging Face Space Link]
+```bash
+git clone https://github.com/MarcosAutuori/factorization-trainer.git
+cd factorization-trainer
+sudo apt install python3-venv
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python factorization_game.py
+```
 
-Please refer to the [Hugging Face documentation](https://huggingface.co/docs) for more information on how to use Spaces.
+Use the on-screen keypad (2–10) to select two factors whose product equals
+the chosen number. Sound files are generated automatically if they are missing.
 
-## Contributing
+## Optional Gradio version
 
-We welcome contributions! If you would like to contribute, please fork the repository and submit a pull request.
+The separate Gradio exercise retains its original divisor-selection rules
+with a 150-second timer and plays target audio in the browser.
+
+```bash
+source .venv/bin/activate
+python -m pip install -r requirements-gradio.txt
+python factorization_gradio.py
+```
+
+Open the local URL printed in the terminal. The app uses Gradio 6 and
+NumPy 2, with no simpleaudio dependency. The browser may require a click
+before playing audio.
+
+## Testing
+
+After installing both sets of dependencies:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ## License
 
